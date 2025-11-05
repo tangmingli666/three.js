@@ -4581,66 +4581,69 @@ class GLTFParser {
 
 		let TypedKeyframeTrack;
 
-		switch ( PATH_PROPERTIES[ target.path ] ) {
-
-			case PATH_PROPERTIES.weights:
-
-				TypedKeyframeTrack = NumberKeyframeTrack;
-				break;
-
-			case PATH_PROPERTIES.rotation:
-
-				TypedKeyframeTrack = QuaternionKeyframeTrack;
-				break;
-
-			case PATH_PROPERTIES.translation:
-			case PATH_PROPERTIES.scale:
-
-				TypedKeyframeTrack = VectorKeyframeTrack;
-				break;
-
-			default:
-
-				switch ( outputAccessor.itemSize ) {
-
-					case 1:
-						TypedKeyframeTrack = NumberKeyframeTrack;
-						break;
-					case 2:
-					case 3:
-					default:
-						TypedKeyframeTrack = VectorKeyframeTrack;
-						break;
-
-				}
-
-				break;
-
-		}
-
 		const interpolation = sampler.interpolation !== undefined ? INTERPOLATION[ sampler.interpolation ] : InterpolateLinear;
-
-
 		const outputArray = this._getArrayFromAccessor( outputAccessor );
 
-		for ( let j = 0, jl = targetNames.length; j < jl; j ++ ) {
-
-			const track = new TypedKeyframeTrack(
-				targetNames[ j ] + '.' + PATH_PROPERTIES[ target.path ],
-				inputAccessor.array,
-				outputArray,
-				interpolation
-			);
-
-			// Override interpolation with custom factory method.
-			if ( sampler.interpolation === 'CUBICSPLINE' ) {
-
-				this._createCubicSplineTrackInterpolant( track );
-
+		if ( PATH_PROPERTIES[ target.path ] === PATH_PROPERTIES.weights ) {
+			// For morph target weights, create a separate track for each weight
+			const itemSize = outputAccessor.itemSize;
+			for ( let j = 0, jl = targetNames.length; j < jl; j ++ ) {
+				const targetName = targetNames[ j ] + '.' + PATH_PROPERTIES[ target.path ];
+				for ( let k = 0; k < itemSize; k ++ ) {
+					const weightValues = new Float32Array( outputArray.length / itemSize );
+					for ( let l = 0; l < outputArray.length / itemSize; l ++ ) {
+						weightValues[ l ] = outputArray[ l * itemSize + k ];
+					}
+					const track = new NumberKeyframeTrack(
+						targetName + '[' + k + ']',
+						inputAccessor.array,
+						weightValues,
+						interpolation
+					);
+					// Override interpolation with custom factory method.
+					if ( sampler.interpolation === 'CUBICSPLINE' ) {
+						this._createCubicSplineTrackInterpolant( track );
+					}
+					tracks.push( track );
+				}
 			}
-
-			tracks.push( track );
-
+		} else {
+			// For other properties, create tracks as before
+			let TypedKeyframeTrack;
+			switch ( PATH_PROPERTIES[ target.path ] ) {
+				case PATH_PROPERTIES.rotation:
+					TypedKeyframeTrack = QuaternionKeyframeTrack;
+					break;
+				case PATH_PROPERTIES.translation:
+				case PATH_PROPERTIES.scale:
+					TypedKeyframeTrack = VectorKeyframeTrack;
+					break;
+				default:
+					switch ( outputAccessor.itemSize ) {
+						case 1:
+							TypedKeyframeTrack = NumberKeyframeTrack;
+							break;
+						case 2:
+						case 3:
+						default:
+							TypedKeyframeTrack = VectorKeyframeTrack;
+							break;
+					}
+					break;
+			}
+			for ( let j = 0, jl = targetNames.length; j < jl; j ++ ) {
+				const track = new TypedKeyframeTrack(
+					targetNames[ j ] + '.' + PATH_PROPERTIES[ target.path ],
+					inputAccessor.array,
+					outputArray,
+					interpolation
+				);
+				// Override interpolation with custom factory method.
+				if ( sampler.interpolation === 'CUBICSPLINE' ) {
+					this._createCubicSplineTrackInterpolant( track );
+				}
+				tracks.push( track );
+			}
 		}
 
 		return tracks;
