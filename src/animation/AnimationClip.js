@@ -384,12 +384,12 @@ class AnimationClip {
 					const times = [];
 					const values = [];
 
-					for ( let m = 0; m !== animationKeys[ k ].morphTargets.length; ++ m ) {
+					for ( let m = 0; m < animationKeys.length; ++ m ) {
 
-						const animationKey = animationKeys[ k ];
+						const animationKey = animationKeys[ m ];
 
 						times.push( animationKey.time );
-						values.push( ( animationKey.morphTarget === morphTargetName ) ? 1 : 0 );
+						values.push( ( animationKey.morphTargets && animationKey.morphTargets.includes( morphTargetName ) ) ? 1 : 0 );
 
 					}
 
